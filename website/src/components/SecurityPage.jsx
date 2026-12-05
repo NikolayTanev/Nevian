@@ -8,7 +8,7 @@ import { SecurityBar } from './BentoVisuals.jsx';
 
 gsap.registerPlugin(ScrollToPlugin);
 
-// A small monospace code chip, like Framer's inline `AES-256` / `TLS 1.3` pills.
+// A small spec chip, like Framer's inline `AES-256` / `TLS 1.3` pills.
 function Chip({ children }) {
   return <code className="sec-chip">{children}</code>;
 }
@@ -168,10 +168,6 @@ export default function SecurityPage() {
       <ScratchNav />
 
       <section className="feature-hero">
-        <a className="feature-eyebrow" href="/">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" /></svg>
-          Home
-        </a>
         <h1>Security built<br />into every layer</h1>
         <p>Nevian acts inside your environment, so every action is scoped, verified, and recorded. Automation without handing over the keys.</p>
         <div className="feature-hero-actions">

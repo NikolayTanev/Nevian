@@ -1,13 +1,11 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ScrollSmoother } from 'gsap/ScrollSmoother';
-import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
 import { ArrowUp, Check, Laptop, Plus, ScrollText, UserRound } from 'lucide-react';
 import NevianAppPreview from './NevianAppPreview.jsx';
 import '../hero-stage.css';
 
-gsap.registerPlugin(ScrollTrigger, ScrollSmoother, ScrollToPlugin);
+gsap.registerPlugin(ScrollTrigger);
 
 // Apple-style spring, same parameters as SwiftUI's
 // .spring(response:dampingFraction:). `response` is the period of the
@@ -41,14 +39,13 @@ const DOCK_X_SPRING = spring(0.5, 1);
 const PRESS_SPRING = spring(0.3, 0.6); // send button popping back after the press
 
 // The story only runs where the full window fits on screen and motion is welcome.
-// Everywhere else the stage stays the plain interactive preview.
+// Everywhere else the stage shows the plain Home view of the preview.
 const STORY_QUERY = '(min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)';
 const PREVIEW_WIDTH = 1240;
 const PREVIEW_HEIGHT = 722;
 const NAV_HEIGHT = 56;
 const STAGE_CHROME = NAV_HEIGHT + 44 + 48; // nav + skip row + top/bottom breathing room
 const MAX_SCALE = 1.2;
-const PX_PER_UNIT = 480; // scroll distance per story unit; higher reads slower
 const DOCK_WIDTH = 560; // composer width once it moves to the bottom of the canvas
 const DOCK_BOTTOM = 16;
 
@@ -60,8 +57,9 @@ const TYPE_AT = 0.6; // story time when typing starts and the story composer tak
 // `handoff` in buildStory). Typing ends at 2.0.
 const SEND_AT = 2.05;
 
-// Resting states: [story time, hold length]. Each adds a stretch of scroll where
-// nothing changes, so the state can be read before the next one starts.
+// Story times are seconds. Resting states: [story time, hold length]. Each
+// adds a pause where nothing changes, so the state can be read before the
+// next one starts.
 const RESTS = [
   [4.85, 2.0], // request scoped
   [6.85, 2.0], // policy checked
@@ -71,11 +69,11 @@ const RESTS = [
 ];
 
 // Connector lines: [story time the line starts, base draw length]. Each line
-// draws over twice its base length, and that extra length is inserted as
-// scroll right after the line starts, so everything that follows (the card it
-// leads to, the next step) moves later by the same amount and still lands as
-// the line arrives.
-const LINE_SCROLL = 4; // multiplier on scroll per line; 1 = base, 4 = four times
+// draws over LINE_SCROLL times its base length, and that extra length is
+// inserted right after the line starts, so everything that follows (the card
+// it leads to, the next step) moves later by the same amount and still lands
+// as the line arrives.
+const LINE_SCROLL = 2; // multiplier on draw time per line; 1 = base, 2 = twice
 const LINES = {
   policy: [5.25, 0.55],
   approval: [6.95, 0.65],
@@ -83,7 +81,7 @@ const LINES = {
 };
 const LINE_STRETCH = Object.values(LINES).map(([at, base]) => [at, base * (LINE_SCROLL - 1)]);
 
-// Ticket record entries: story time they start, and a multiplier on the scroll
+// Ticket record entries: story time they start, and a multiplier on the time
 // they take to appear (1 = base 0.6 units for all four, 2 = double).
 const RECORD_AT = 11.05;
 const RECORD_SCROLL = 2;
@@ -113,15 +111,15 @@ const recordEntries = [
   ['09:22', 'Licenses assigned, apps deployed', 'Intune · NEV-LT-042'],
 ];
 
-// Audit entries that follow the scroll: [story time, count]. The approval and
+// Audit entries that follow the story: [story time, count]. The approval and
 // the deployment each add one more when their timed sequence finishes.
 const auditSteps = [[3.0, 1], [7.3, 2]];
 
-// Timed sequences (seconds of real time, not scroll). They start once the
-// scroll reaches their card and then play on their own.
+// Timed sequences (seconds, on their own clock). They start once the story
+// reaches their card; if the story reaches dueAt first, it waits for them.
 const APPROVAL = {
   startAt: 7.8, // story time: approval card fully in
-  dueAt: 8.3, // story time: if the visitor scrolls this far first, it finishes 4x faster
+  dueAt: 8.3, // story time: the story waits here until the approval has landed
   clickAt: 3.0, // "Nothing is installed until Priya answers" spins for 3 s, then Approve is clicked
   approvedAt: 4.0, // 1 s after the click, the approval lands
 };
@@ -311,7 +309,7 @@ const StoryOverlay = memo(function StoryOverlay() {
   );
 });
 
-function buildStory(stage, navigateRef) {
+function buildStory(stage, onDone) {
   const q = gsap.utils.selector(stage);
   const one = (selector) => q(selector)[0];
   const app = one('.nva');
@@ -341,8 +339,7 @@ function buildStory(stage, navigateRef) {
     const storyOwnsIt = tl.time() > warp(TYPE_AT);
     if (homeComposer) homeComposer.style.visibility = storyOwnsIt ? 'hidden' : '';
     // Before the send, the typing only ever shows on top of the real Home
-    // composer. If the visitor opened another view, the copy stays hidden
-    // until goHome has brought Home back and placeComposer has measured it.
+    // composer, once placeComposer has measured it.
     const placed = Boolean(homeComposer) || handoff.progress() > 0;
     composer.style.visibility = storyOwnsIt && placed ? '' : 'hidden';
   };
@@ -364,18 +361,8 @@ function buildStory(stage, navigateRef) {
     syncComposers();
   };
 
-  // The story always starts from Home, wherever the visitor clicked to before.
-  // Calls the preview's view setter directly: a synthetic click on the Home
-  // nav item is lost while pinned (see navigateRef in NevianAppPreview).
-  const goHome = () => {
-    if (app.dataset.view === 'home') return;
-    navigateRef.current?.('home');
-  };
-  const viewWatcher = new MutationObserver(() => requestAnimationFrame(placeComposer));
-
   stage.classList.add('is-story');
   fit();
-  ScrollTrigger.addEventListener('refreshInit', fit);
 
   const titles = q('.nvs-title > *');
   const titleIcons = q('.nvs-title-icon > *');
@@ -444,15 +431,17 @@ function buildStory(stage, navigateRef) {
     });
   };
   // Timed sequences for the approval and the deployment. They play on their
-  // own clock once the scroll reaches them (see syncTimed); only these two
+  // own clock once the story reaches them (see syncTimed); only these two
   // timelines touch the elements inside them.
   const timed = { defaults: { ease: 'power2.out', immediateRender: false }, paused: true };
-  const approval = gsap.timeline(timed);
-  const deploy = gsap.timeline(timed);
+  // Separate vars objects: eventCallback() writes into vars, so a shared object
+  // would give both timelines the same onComplete.
+  const approval = gsap.timeline({ ...timed });
+  const deploy = gsap.timeline({ ...timed });
 
   // Status shown in the bar (pill text and icon, ticket icon, counters). It is
-  // derived from the scroll position plus how far the timed sequences got, so
-  // it is correct whichever way the visitor scrolls. Opacity changes fade via
+  // derived from the story playhead plus how far the timed sequences got, so
+  // it is also correct after Skip or Replay. Opacity changes fade via
   // the CSS transition on these elements.
   let scrollAudit = 0;
   const auditEl = one('.nvs-count-audit');
@@ -473,35 +462,38 @@ function buildStory(stage, navigateRef) {
     stepsCountEl.textContent = doneSteps;
   };
 
-  // Start each sequence when the scroll reaches it; if the visitor scrolls past
-  // its deadline first, speed it up so the story never gets ahead of it.
-  // Scrolling back above it plays it backwards, 3x faster.
+  // Start each sequence when the story reaches it. If the story reaches the
+  // sequence's deadline first, the story waits there until the sequence is done.
   const sequences = [];
+  let waiting = null; // the sequence the story is currently waiting for
+  let inView = false;
   const syncTimed = () => {
     const time = tl.time();
     sequences.forEach((entry) => {
       const { chain } = entry;
-      if (time >= warp(entry.startAt) && entry.ready()) {
-        if (!entry.on || chain.reversed()) chain.timeScale(1).play();
+      if (!entry.on && time >= warp(entry.startAt) && entry.ready()) {
         entry.on = true;
-        if (time >= warp(entry.dueAt) && chain.progress() < 1) chain.timeScale(4);
-      } else if (entry.on) {
-        entry.on = false;
-        chain.timeScale(3).reverse();
+        chain.play();
+      }
+      if (entry.on && !waiting && time >= warp(entry.dueAt) && chain.progress() < 1) {
+        waiting = entry;
+        tl.pause();
       }
     });
   };
   const sequence = (chain, { startAt, dueAt }, ready = () => true) => {
-    sequences.push({ chain, startAt, dueAt, ready, on: false });
+    const entry = { chain, startAt, dueAt, ready, on: false };
+    sequences.push(entry);
     chain.eventCallback('onUpdate', renderStatus);
-    chain.eventCallback('onComplete', syncTimed);
+    chain.eventCallback('onComplete', () => {
+      syncTimed();
+      if (waiting !== entry) return;
+      waiting = null;
+      if (inView) tl.play();
+    });
   };
 
   tl.eventCallback('onUpdate', () => {
-    // Until the request is sent the story needs Home on screen, so typing
-    // never starts over Catalog or Tickets.
-    const time = tl.time();
-    if (time > 0 && time < warp(SEND_AT)) goHome();
     updateReadouts();
     syncComposers();
     syncHandoff();
@@ -529,11 +521,9 @@ function buildStory(stage, navigateRef) {
     // No caret until typing starts, so the copy matches the real composer.
     caret.style.visibility = n ? 'visible' : 'hidden';
   });
-  // 2. Send and dock. This part is NOT scrubbed: once the scroll passes
-  // SEND_AT it plays through on its own clock (and reverses on its own clock
-  // when scrolling back above it), so it can never be left half-done with the
-  // composer mid-way and the text half faded. Every property it animates is
-  // owned only by this timeline, so the scrubbed story never fights it.
+  // 2. Send and dock. Once the story passes SEND_AT this plays on its own
+  // timeline. Every property it animates is owned only by this timeline, so
+  // the main story never fights it.
   const send = one('.nvs-send');
   const handoff = gsap.timeline({ paused: true, defaults: { ease: 'power2.out', immediateRender: false } });
   handoff
@@ -619,48 +609,75 @@ function buildStory(stage, navigateRef) {
   // 7. Every step on the record.
   tween(one('.nvs-world'), { opacity: 1 }, { opacity: 0.12 }, 10.7, { duration: 0.5 });
   show(one('.nvs-record'), 10.85, { duration: 0.5 }, { y: 24, scale: 0.97 });
-  // The four entries reveal over RECORD_SCROLL times their base scroll; the
+  // The four entries reveal over RECORD_SCROLL times their base time; the
   // extra is inserted by RECORD_STRETCH in warp(), so the final hold still
   // starts after the last entry is in.
   show(q('.nvs-record li'), RECORD_AT, { duration: 0.3 * RECORD_SCROLL, stagger: 0.1 * RECORD_SCROLL }, { y: 6 });
 
-  // The story ends on the record and stays there: the pin releases and the
-  // page scrolls on with this final state, nothing reverts to Home.
+  // The story ends on the record and stays there.
   tl.to({}, { duration: 0.2 }, warp(11.85));
   tween(one('.scratch-story-progress b'), { scaleX: 0 }, { scaleX: 1 }, 0, { duration: tl.duration(), ease: 'none' });
+  tl.eventCallback('onComplete', () => onDone(true));
   updateReadouts();
   renderStatus();
 
-  // Pin with the window + skip row centred in the space below the nav.
-  // pinType 'fixed' + pinReparent: while pinned, the stage moves to <body> and
-  // is truly position: fixed. The default under ScrollSmoother is a per-frame
-  // counter-transform, which can round differently from the page's own
-  // transform on scaled displays and make the window shake by a pixel.
-  // scrub 0.8: the story eases toward the scroll position over 0.8s, which
-  // evens out wheel notches. It never runs past where the visitor stopped.
-  const pinStart = () => `center ${(window.innerHeight + NAV_HEIGHT) / 2}px`;
+  // The story plays on its own clock while the window is on screen and pauses
+  // while it is scrolled out of view. The page scrolls normally throughout.
+  const play = () => {
+    if (inView && !waiting && tl.progress() < 1) tl.play();
+  };
   const trigger = ScrollTrigger.create({
-    animation: tl,
     trigger: stage,
-    start: pinStart,
-    end: () => `+=${Math.round(tl.duration() * PX_PER_UNIT)}`,
-    pin: true,
-    pinType: 'fixed',
-    pinReparent: true,
-    scrub: true,
-    anticipatePin: 1,
-    onToggle: (self) => { if (self.isActive) goHome(); },
+    start: 'top 75%',
+    end: 'bottom 25%',
+    onToggle: (self) => {
+      inView = self.isActive;
+      if (inView) play();
+      else tl.pause();
+    },
   });
+
+  // Skip: jump every part of the story to its final state.
+  const skip = () => {
+    waiting = null;
+    handedOff = true;
+    handoff.progress(1).pause();
+    sequences.forEach((entry) => {
+      entry.on = true;
+      entry.chain.progress(1).pause();
+    });
+    tl.progress(1).pause();
+    onDone(true);
+  };
+  // Replay: rewind every part to the start and play again.
+  const replay = () => {
+    waiting = null;
+    tl.pause(0);
+    handedOff = false;
+    handoff.pause(0);
+    sequences.forEach((entry) => {
+      entry.on = false;
+      entry.chain.pause(0);
+    });
+    updateReadouts();
+    renderStatus();
+    onDone(false);
+    play();
+  };
+
+  // Resizing: fit the window to the new screen, then re-measure the composer.
   placeComposer();
+  ScrollTrigger.addEventListener('refreshInit', fit);
   ScrollTrigger.addEventListener('refresh', placeComposer);
-  viewWatcher.observe(app, { attributes: true, attributeFilter: ['data-view'] });
 
   return {
-    trigger,
+    skip,
+    replay,
     cleanup: () => {
-      viewWatcher.disconnect();
+      trigger.kill();
       ScrollTrigger.removeEventListener('refreshInit', fit);
       ScrollTrigger.removeEventListener('refresh', placeComposer);
+      onDone(false);
       stage.classList.remove('is-story');
       stage.style.removeProperty('--preview-scale');
       composer.style.removeProperty('visibility');
@@ -671,46 +688,47 @@ function buildStory(stage, navigateRef) {
 
 function HeroStage() {
   const stageRef = useRef(null);
-  const triggerRef = useRef(null);
-  const navigateRef = useRef(null);
+  const storyRef = useRef(null);
+  const [done, setDone] = useState(false);
 
   // Passive effect on purpose: it runs after the page's layout effect has
   // created ScrollSmoother, so the triggers measure the smoothed page.
   useEffect(() => {
     const mm = gsap.matchMedia();
     mm.add(STORY_QUERY, () => {
-      const story = buildStory(stageRef.current, navigateRef);
-      triggerRef.current = story.trigger;
+      const story = buildStory(stageRef.current, setDone);
+      storyRef.current = story;
       return () => {
-        triggerRef.current = null;
+        storyRef.current = null;
         story.cleanup();
       };
     });
     return () => mm.revert();
   }, []);
 
-  const skip = () => {
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-    const y = trigger.end + 1;
-    const smoother = ScrollSmoother.get();
-    if (smoother) gsap.to(smoother, { scrollTop: y, duration: 1.2, ease: 'power2.inOut' });
-    else gsap.to(window, { scrollTo: y, duration: 1.2, ease: 'power2.inOut' });
+  // Built once: GSAP writes into this DOM, so the Skip/Replay label changing
+  // must never re-render it.
+  const preview = useMemo(() => <NevianAppPreview><StoryOverlay /></NevianAppPreview>, []);
+
+  const onSkip = () => {
+    const story = storyRef.current;
+    if (!story) return;
+    if (done) story.replay();
+    else story.skip();
   };
 
   return (
     <section ref={stageRef} className="scratch-stage" id="how" aria-label="Nevian workspace preview">
       <div className="scratch-stage-clip">
-        <div className="scratch-browser">
-          <div className="scratch-demo">
-            <NevianAppPreview navigateRef={navigateRef}><StoryOverlay /></NevianAppPreview>
-          </div>
+        {/* Display only: the preview plays the use case and takes no clicks or focus. */}
+        <div className="scratch-browser" inert="">
+          <div className="scratch-demo">{preview}</div>
         </div>
       </div>
       <div className="scratch-story-row">
-        <button type="button" className="scratch-story-skip" onClick={skip}>
+        <button type="button" className="scratch-story-skip" onClick={onSkip}>
           <span className="scratch-story-progress" aria-hidden="true"><b /></span>
-          Skip the demo
+          {done ? 'Replay the demo' : 'Skip the demo'}
         </button>
       </div>
     </section>

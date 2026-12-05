@@ -1,0 +1,246 @@
+/* ===========================================================================
+   Smart routing page (/smart-routing.html).
+   Builds on device-context.css (hero, sections, presets, keep exploring) and
+   audit-trail.css (.atx-kinds list). The board's connectors follow the
+   homepage hero: thin solid lines with rounded right-angle elbows.
+   =========================================================================== */
+
+/* --- Routing board -------------------------------------------------------- */
+/* One grid for all three columns: equal side columns, and a shared row per
+   request/destination pair so both sides line up card for card. Row 1 holds
+   the column labels; the decision card spans rows 2-5 and sits in the middle. */
+.rtx-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: auto repeat(4, auto);
+  column-gap: clamp(48px, 6vw, 96px);
+  row-gap: 10px;
+  padding: clamp(24px, 2.6vw, 36px);
+}
+.rtx-board .rtx-col { display: contents; }
+.rtx-board .rtx-label { grid-row: 1; }
+.rtx-requests > .rtx-label,
+.rtx-request { grid-column: 1; }
+.rtx-middle > .rtx-label { grid-column: 2; }
+.rtx-dests > .rtx-label,
+.rtx-dest { grid-column: 3; }
+.rtx-request,
+.rtx-dest { grid-row: var(--row); position: relative; z-index: 1; }
+.rtx-middle .rtx-decision { grid-column: 2; grid-row: 2 / span 4; align-self: center; position: relative; z-index: 1; }
+
+.rtx-lines { position: absolute; top: 0; left: 0; z-index: 0; overflow: visible; pointer-events: none; }
+.rtx-lines path { fill: none; stroke: rgba(255, 255, 255, .1); stroke-width: 1.2; }
+.rtx-lines path.is-on {
+  stroke: #3fcf8e;
+  stroke-width: 1.4;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: rtx-draw .45s cubic-bezier(.4, 0, .2, 1) forwards;
+}
+.rtx-lines path.is-second { animation-delay: .4s; }
+@keyframes rtx-draw { to { stroke-dashoffset: 0; } }
+
+.rtx-label { margin-bottom: 4px; color: var(--dcx-muted); font-size: 12px; font-weight: 500; }
+
+/* Requests */
+.rtx-request {
+  appearance: none;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px 13px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 10px;
+  background: #0c0d0d;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .2s ease, background .2s ease;
+}
+.rtx-request:hover { border-color: rgba(255, 255, 255, .16); }
+.rtx-request.is-active { border-color: rgba(63, 207, 142, .45); background: #0c1310; }
+.rtx-request:focus-visible { outline: 2px solid rgba(87, 227, 155, .55); outline-offset: 2px; }
+.rtx-request-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rtx-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #2b4a3c;
+  color: #d6f5e4;
+  font-size: 10px;
+  font-weight: 600;
+}
+.rtx-request-head b { overflow: hidden; color: #e9eeec; font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.rtx-request-head time { margin-left: auto; color: #6c7472; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rtx-request-text { color: #b9c1be; font-size: 13.5px; line-height: 1.45; }
+.rtx-request.is-active .rtx-request-text { color: #e6ebe9; }
+
+/* Decision */
+.rtx-decision {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 12px;
+  background: #0c0d0d;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+}
+.rtx-decision header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--dcx-line-soft);
+  background: #0e1010;
+}
+.rtx-decision header img { width: 16px; height: 16px; object-fit: contain; }
+.rtx-decision header b { color: var(--dcx-text); font-size: 13.5px; font-weight: 600; }
+.rtx-decision dl { margin: 0; padding: 8px 0; animation: rtx-swap .35s ease; }
+.rtx-decision dl div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; padding: 6px 16px; font-size: 13px; }
+.rtx-decision dt { color: var(--dcx-muted); }
+.rtx-decision dd { margin: 0; overflow: hidden; color: #e6ebe9; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.rtx-decision dd.is-high { color: var(--dcx-warn); }
+.rtx-decision p {
+  margin: 0;
+  padding: 13px 16px 15px;
+  border-top: 1px solid var(--dcx-line-soft);
+  color: var(--dcx-body);
+  font-size: 13px;
+  line-height: 1.5;
+  animation: rtx-swap .35s ease;
+}
+@keyframes rtx-swap { from { opacity: 0; transform: translateY(3px); } }
+
+/* Destinations: stretch to the height of the request in the same row. */
+.rtx-dest {
+  display: grid;
+  align-self: stretch;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 10px;
+  background: #0c0d0d;
+  transition: border-color .25s ease .5s, background .25s ease .5s;
+}
+.rtx-dest-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 8px;
+  background: #121414;
+  color: #9aa2a0;
+  transition: color .25s ease .5s, border-color .25s ease .5s;
+}
+.rtx-dest-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.rtx-dest b { display: block; color: #e6ebe9; font-size: 13.5px; font-weight: 600; }
+.rtx-dest small { display: block; color: #747c7a; font-size: 12.5px; line-height: 1.4; }
+.rtx-dest.is-active { border-color: rgba(63, 207, 142, .45); background: #0c1310; }
+.rtx-dest.is-active .rtx-dest-icon { border-color: rgba(63, 207, 142, .35); color: #57e39b; }
+
+/* --- Rule simulator ------------------------------------------------------- */
+.rtx-rule {
+  overflow: hidden;
+  border: 1px solid var(--dcx-line);
+  border-radius: 18px;
+  background: var(--dcx-panel);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+}
+.rtx-rule-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  padding: 0 16px 0 18px;
+  border-bottom: 1px solid var(--dcx-line-soft);
+  background: #0c0d0d;
+}
+.rtx-rule-bar b { color: #e6ebe9; font-size: 13.5px; font-weight: 600; }
+.rtx-rule-state { padding: 3px 8px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 6px; color: #9aa2a0; font-size: 11.5px; font-weight: 500; }
+.rtx-rule-body { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px 14px; padding: 16px 18px; border-bottom: 1px solid var(--dcx-line-soft); }
+.rtx-rule-key { padding-top: 6px; color: var(--dcx-muted); font-size: 12px; }
+.rtx-conditions { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rtx-conditions li { padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .09); border-radius: 7px; background: #121414; color: #dfe5e3; font-size: 12.5px; }
+.rtx-rule-then { margin: 0; padding-top: 4px; color: #b9c1be; font-size: 13.5px; line-height: 1.5; }
+.rtx-rule-then b { color: #e6ebe9; font-weight: 600; }
+
+.rtx-sim { min-height: 196px; padding: 16px 18px; }
+.rtx-sim.is-idle,
+.rtx-sim.is-running { display: grid; place-items: center; }
+.rtx-sim-note { display: inline-flex; align-items: center; gap: 9px; margin: 0; color: var(--dcx-muted); font-size: 13px; }
+.rtx-sim-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; border: 1px solid var(--dcx-line-soft); border-radius: 10px; animation: rtx-swap .35s ease; }
+.rtx-sim-counts div { display: grid; gap: 2px; padding: 12px 14px; }
+.rtx-sim-counts div + div { border-left: 1px solid var(--dcx-line-soft); }
+.rtx-sim-counts strong { color: var(--dcx-text); font-size: 22px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rtx-sim-counts span { color: var(--dcx-muted); font-size: 12px; }
+.rtx-sim-list { margin: 0; padding: 0; list-style: none; animation: rtx-swap .45s ease; }
+.rtx-sim-list li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; padding: 6px 0; font-size: 13px; }
+.rtx-sim-list li span { color: #6c7472; font-variant-numeric: tabular-nums; }
+.rtx-sim-list li b { overflow: hidden; color: #dfe5e3; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.rtx-sim-list li small { color: #6c7472; font-size: 12px; }
+.rtx-sim-list li.is-more { display: block; padding-left: 64px; color: var(--dcx-muted); font-size: 12.5px; }
+
+.rtx-rule-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px 12px 18px;
+  border-top: 1px solid var(--dcx-line-soft);
+  background: rgba(255, 255, 255, .015);
+}
+.rtx-rule-foot span { color: var(--dcx-muted); font-size: 12.5px; }
+.rtx-rule-foot button {
+  appearance: none;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--scratch-accent);
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .16s ease, opacity .16s ease;
+}
+.rtx-rule-foot button:hover { background: var(--scratch-accent-hover); }
+.rtx-rule-foot button:disabled { opacity: .5; cursor: default; }
+.rtx-rule-foot button:focus-visible { outline: 2px solid rgba(87, 227, 155, .55); outline-offset: 2px; }
+
+/* --- Responsive ----------------------------------------------------------- */
+@media (max-width: 1100px) {
+  /* Too narrow for side-by-side columns: stack them and drop the lines. */
+  .rtx-board { display: flex; flex-direction: column; gap: 28px; }
+  .rtx-lines { display: none; }
+  .rtx-board .rtx-col { display: grid; gap: 10px; }
+  .rtx-requests,
+  .rtx-dests { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rtx-board .rtx-label,
+  .rtx-request,
+  .rtx-dest,
+  .rtx-middle .rtx-decision { grid-column: auto; grid-row: auto; }
+  .rtx-requests .rtx-label,
+  .rtx-dests .rtx-label { grid-column: 1 / -1; }
+}
+
+@media (max-width: 600px) {
+  .rtx-requests,
+  .rtx-dests { grid-template-columns: 1fr; }
+  .rtx-rule-foot { flex-direction: column; align-items: stretch; }
+  .rtx-sim-list li { grid-template-columns: 52px minmax(0, 1fr); }
+  .rtx-sim-list li small { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rtx-lines path.is-on { animation: none; stroke-dashoffset: 0; }
+  .rtx-decision dl, .rtx-decision p, .rtx-sim-counts, .rtx-sim-list { animation: none; }
+  .rtx-dest, .rtx-dest-icon { transition: none; }
+}

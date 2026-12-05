@@ -162,10 +162,6 @@ export default function WorkloadPage() {
       <ScratchNav />
 
       <section className="feature-hero">
-        <a className="feature-eyebrow" href="/">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" /></svg>
-          Home
-        </a>
         <h1>Cut routine IT workload<br />before it reaches the queue</h1>
         <div className="feature-hero-actions">
           <a className="scratch-primary" href="#contact">Book a demo</a>

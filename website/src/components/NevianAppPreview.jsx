@@ -703,16 +703,8 @@ function TicketsView({ tickets: ordered, selectedId, onSelect, starred, onToggle
 
 // `children` render as an overlay layer inside the app shell (used by the
 // homepage scroll story), so they inherit the app's design tokens.
-// `navigateRef` receives the view setter so the story can switch views. A
-// synthetic .click() cannot: while pinned, the stage is moved out of the React
-// root and React no longer sees its events.
-export default function NevianAppPreview({ children = null, navigateRef = null }) {
+export default function NevianAppPreview({ children = null }) {
   const [view, setView] = useState('home');
-  useEffect(() => {
-    if (!navigateRef) return undefined;
-    navigateRef.current = setView;
-    return () => { navigateRef.current = null; };
-  }, [navigateRef]);
   const [tickets, setTickets] = useState(initialTickets);
   const [selectedId, setSelectedId] = useState('NEV-0034');
   const [category, setCategory] = useState('all');

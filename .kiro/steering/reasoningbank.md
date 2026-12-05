@@ -143,3 +143,28 @@ Each memory item uses this structure:
 - **trigger**: A ScrollTrigger pin uses `pinReparent: true` around React content, and clicks inside it (real or `el.click()` from story code) silently do nothing while pinned. Example: a "go back to Home" `.click()` in `onToggle` never switched the view.
 - **insight**: `pinReparent` moves the pinned element to `<body>`, outside the React root. React 18 handles events with listeners on the root container, so events from the moved subtree never reach React handlers. The DOM click fires but no state changes. Code that relies on simulated clicks fails only while pinned, which makes the bug look random.
 - **action**: To drive React state from GSAP code, pass the state setter out through a ref prop (set it in `useEffect`) and call it directly instead of clicking DOM nodes. To verify, dispatch real mouse events over CDP while pinned and read a `data-*` attribute that reflects the state. Also note that visitor clicks are dead while pinned, so the preview is not interactive during the pin.
+
+### gsap-pinreparent-resize-while-pinned
+- **trigger**: A ScrollTrigger pin with `pinType: 'fixed'` + `pinReparent: true` under ScrollSmoother goes blank (black page) after a window resize while the pin is active, and only comes back after scrolling above the pin.
+- **insight**: After the refresh, ScrollTrigger re-pins using bounds measured while ScrollSmoother's content transform is reset, so the fixed `top` becomes viewport offset + scroll distance (thousands of px off screen). Separately, `_reparent` copies every computed style inline when moving to `<body>` and restores that snapshot (`_stOrig`) when moving back, so CSS variables set on the pin while it's pinned (e.g. a fit scale) are thrown away.
+- **action**: On `refreshInit`, if the pin sits in `<body>`, call `trigger.revert(true, true)` first and only then set size variables. On `refresh`, if `trigger.isActive`, set `pin.style.top` from the known pin position (e.g. the `start` center offset minus half the height) and `left` from `trigger.spacer.getBoundingClientRect().left`. To verify, wheel into the pin with Playwright, call `setViewportSize`, and check that the pin's rect top is still on screen.
+
+### gsap-shared-vars-object-callbacks
+- **trigger**: Several GSAP timelines are created from one shared config object (`const timed = {...}; gsap.timeline(timed)` twice), and an `onComplete`/`onUpdate` set later via `eventCallback()` fires the wrong logic for one of them.
+- **insight**: `eventCallback(name, fn)` writes into the timeline's `vars`, and GSAP keeps a reference to the object you passed instead of copying it. Timelines built from the same object share one `vars`, so the last `eventCallback` overwrites the callback for all of them. The symptom looks like a logic bug, e.g. a closure check like `waiting === entry` that is never true.
+- **action**: Give each timeline its own object (`gsap.timeline({ ...timed })`). When a callback seems to fire for the wrong instance, log a value from its closure (e.g. `chain.progress()`) inside the callback to see which instance it belongs to.
+
+### css-remove-font-code-pre-ua-default
+- **trigger**: Removing a font (e.g. monospace) site-wide by deleting `font-family` declarations, but some text still renders in it.
+- **insight**: The browser's default stylesheet gives `<code>`, `<pre>`, `<kbd>` and `<samp>` a monospace font. Deleting the author `font-family` makes them fall back to that default instead of the page font.
+- **action**: Set `font-family: inherit` on any `code`/`pre` that should match body text. To verify, walk the DOM in Playwright and list text elements whose computed `fontFamily` matches `/mono|consolas|menlo/i`.
+
+### svg-connectors-measured-from-card-rects
+- **trigger**: Drawing connector lines between HTML cards whose heights vary (wrapping text, changing content), so a fixed viewBox or percentage coordinates won't line up.
+- **insight**: Measuring each card's `getBoundingClientRect()` relative to the shared container and building the SVG paths from those numbers keeps the endpoints on the card edges at any width. A `ResizeObserver` on the container plus a `useLayoutEffect` on content changes covers both resize and data swaps. A rounded right-angle elbow is `H mid-r Q mid y1 mid y1±r V y2∓r Q mid y2 mid+r y2 H x2`, with r capped at half the vertical and horizontal distance.
+- **action**: Put the SVG absolutely at the container's top-left with `width`/`height` set to the container size and `z-index` under the cards. Draw the active route with a separate `pathLength="1"` path and a dashoffset animation, keyed so it remounts and redraws when the selection changes. To verify, compare each path's `getPointAtLength(0)` and end point with the card edges. Hide the lines once the layout stacks into one column.
+
+### green-glow-audit-computed-styles
+- **trigger**: The user wants a decorative effect (e.g. green glows) removed "everywhere", but the CSS has thousands of lines and many legacy rules that may not render.
+- **insight**: Grepping CSS finds dead rules and misses colours written another way (`color-mix`, named vars). Scanning computed styles in the browser (`backgroundImage` radial gradients, `boxShadow` with blur, `filter: blur`, including `::before`/`::after`) on every live page lists exactly what's visible.
+- **action**: Run the scan, remove only the rules behind the hits, then rescan until the list is empty.

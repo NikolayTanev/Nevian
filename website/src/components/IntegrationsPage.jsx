@@ -56,10 +56,6 @@ export default function IntegrationsPage() {
       <ScratchNav />
 
       <section className="feature-hero">
-        <a className="feature-eyebrow" href="/">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" /></svg>
-          Home
-        </a>
         <h1>Works with the tools<br />your team already uses</h1>
         <div className="feature-hero-actions">
           <a className="scratch-primary" href="#contact">Book a demo</a>

@@ -98,13 +98,15 @@ const fleetTree = [
   },
 ];
 
-const fleetDevices = {
+export const fleetDevices = {
   laptops: [
-    { device: 'NEV-LT-042', meta: 'Windows 11 · Finance', health: 'Healthy', risk: 'Low', seen: '2m ago' },
+    { device: 'NEV-LT-042', meta: 'Windows 11 · Finance', health: 'Reboot due', risk: 'Low', seen: '2m ago' },
     { device: 'NEV-LT-118', meta: 'Windows 11 · Sales', health: 'Patch pending', risk: 'Low', seen: '5m ago' },
     { device: 'NEV-MB-207', meta: 'macOS 14 · Design', health: 'Healthy', risk: 'Low', seen: '11m ago' },
     { device: 'NEV-LT-311', meta: 'Windows 11 · Support', health: 'Reboot due', risk: 'Low', seen: '18m ago' },
     { device: 'NEV-LT-204', meta: 'Windows 11 · Ops', health: 'Healthy', risk: 'Low', seen: '3m ago' },
+    { device: 'NEV-LT-156', meta: 'Windows 11 · HR', health: 'Healthy', risk: 'Low', seen: '4m ago' },
+    { device: 'NEV-LT-089', meta: 'Windows 11 · Legal', health: 'Healthy', risk: 'Medium', seen: '9m ago' },
   ],
   desktops: [
     { device: 'NEV-DT-011', meta: 'Windows 11 · Reception', health: 'Healthy', risk: 'Low', seen: '1m ago' },
@@ -147,13 +149,16 @@ const fleetSignals = [
   { label: 'Agent reconnected', device: 'NEV-SRV-03 · Windows Server', state: 'Completed', severity: 'Low', time: '4h ago' },
 ];
 
+// Health states that mean the device is waiting on something.
+export const needsAttention = (health) => /pending|due|delayed/i.test(health);
+
 // One device row. Rendered as a button in the interactive version so it can be
 // selected with a click or the keyboard.
 function FleetRow({ row, interactive, selected, onSelect }) {
   const cells = (
     <>
       <span className="bento-cms-cell-device"><OsMark meta={row.meta} className="bento-cms-cell-os" /><b>{row.device}</b><small>{row.meta}</small></span>
-      <span className="bento-cms-cell-health"><i /> {row.health}</span>
+      <span className={`bento-cms-cell-health ${needsAttention(row.health) ? 'is-warn' : ''}`}><i /> {row.health}</span>
       <span className={`bento-cms-cell-risk is-${row.risk.toLowerCase()}`}>{row.risk}</span>
       <span className="bento-cms-cell-seen">{row.seen}</span>
     </>
@@ -173,14 +178,19 @@ function FleetRow({ row, interactive, selected, onSelect }) {
 
 // The CMS-style fleet table. Static and decorative on the landing bento card;
 // pass `interactive` (device context page) to let the tabs, tree sources, and
-// rows respond to clicks.
-export function DeviceContextTable({ interactive = false }) {
+// rows respond to clicks. `onSelectRow` makes the selection controlled (the
+// device page shows the picked device in a side panel): a source change then
+// selects that source's first device instead of clearing the selection.
+export function DeviceContextTable({ interactive = false, selectedDevice, onSelectRow }) {
   const [tab, setTab] = useState('devices');
   const [openGroups, setOpenGroups] = useState(['endpoints']);
   const [source, setSource] = useState('laptops');
-  const [selected, setSelected] = useState(null);
+  const [ownSelected, setOwnSelected] = useState(null);
+  const controlled = typeof onSelectRow === 'function';
+  const selected = controlled ? selectedDevice : ownSelected;
 
   const rows = interactive ? (fleetDevices[source] || []) : previewDevices;
+  const sourceCount = fleetTree.flatMap((group) => group.items).find((item) => item.id === source)?.count;
 
   const toggleGroup = (id) => setOpenGroups((open) => (
     open.includes(id) ? open.filter((groupId) => groupId !== id) : [...open, id]
@@ -188,7 +198,13 @@ export function DeviceContextTable({ interactive = false }) {
 
   const pickSource = (id) => {
     setSource(id);
-    setSelected(null);
+    if (controlled) onSelectRow(fleetDevices[id]?.[0] || null);
+    else setOwnSelected(null);
+  };
+
+  const pickRow = (row) => {
+    if (controlled) onSelectRow(row);
+    else setOwnSelected((current) => (current === row.device ? null : row.device));
   };
 
   const staticTree = (
@@ -281,10 +297,13 @@ export function DeviceContextTable({ interactive = false }) {
                 row={row}
                 interactive={interactive}
                 selected={selected === row.device}
-                onSelect={() => setSelected((current) => (current === row.device ? null : row.device))}
+                onSelect={() => pickRow(row)}
               />
             ))}
             {interactive && rows.length === 0 && <div className="bento-cms-empty">No devices in this source yet.</div>}
+            {controlled && rows.length > 0 && (
+              <div className="bento-cms-tfoot">Showing {rows.length} of {sourceCount ?? rows.length}</div>
+            )}
           </div>
         )}
       </div>

@@ -100,10 +100,7 @@ export default function ScratchLanding() {
       event.preventDefault();
       const smoother = ScrollSmoother.get();
       if (smoother) {
-        // A pinned section (the hero story) lands where its pin starts, so it
-        // arrives centred and at the first frame of the story.
-        const pin = ScrollTrigger.getAll().find((trigger) => trigger.pin === target);
-        const y = pin ? pin.start : Math.min(smoother.offset(target, `top ${ANCHOR_OFFSET}px`), ScrollTrigger.maxScroll(window));
+        const y = Math.min(smoother.offset(target, `top ${ANCHOR_OFFSET}px`), ScrollTrigger.maxScroll(window));
         gsap.to(smoother, { scrollTop: y, duration: 0.9, ease: 'power2.inOut', overwrite: true });
       } else {
         gsap.to(window, {

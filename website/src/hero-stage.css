@@ -1,10 +1,13 @@
-/* Homepage hero story (HeroStage.jsx): a scroll-scrubbed walkthrough drawn
+/* Homepage hero story (HeroStage.jsx): an auto-playing walkthrough drawn
    over the main panel of the app preview. Positions inside .nvs-world are in
    px from the canvas centre, so the lines in .nvs-lines can share them. */
 
 /* Skip row under the window, only while the story is active. Its 44px total
    height (12px gap + 32px row) is budgeted in STAGE_CHROME in HeroStage.jsx. */
 .scratch-story-row { display: none; }
+/* The preview is display only (also marked inert in HeroStage.jsx): no hover
+   states, clicks, or text selection on the sidebar, cards, or chips. */
+.scratch-stage .scratch-browser { pointer-events: none; user-select: none; }
 /* Lets the window grow past the 1360px column when HeroStage scales it up. */
 .scratch-stage.is-story { width: min(max(1360px, calc(1240px * var(--preview-scale))), calc(100% - 72px)); }
 .scratch-stage.is-story .scratch-stage-clip { -webkit-mask-image: none; mask-image: none; }
@@ -362,9 +365,9 @@
 .nvs-steps code,
 .nvs-record code {
   display: block;
+  font-family: inherit;
   color: var(--nva-faint);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .nvs-steps code { padding: 0 12px 12px; }

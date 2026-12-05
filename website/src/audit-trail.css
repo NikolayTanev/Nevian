@@ -1,0 +1,296 @@
+/* ===========================================================================
+   Audit trail page (/audit-trail.html).
+   Builds on device-context.css (hero, section shell, headings, presets list,
+   "keep exploring"), so it shares that page's tokens (--dcx-*).
+   =========================================================================== */
+
+/* --- Ticket log: timeline + record panel --------------------------------- */
+.atx-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+}
+.atx-log-main { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid rgba(255, 255, 255, .07); }
+.atx-log-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 54px;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  background: #0c0d0d;
+}
+.atx-log-ticket { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13px; }
+.atx-log-ticket b { color: var(--dcx-text); font-size: 12.5px; font-weight: 600; }
+.atx-log-ticket span { overflow: hidden; color: #b9c1be; white-space: nowrap; text-overflow: ellipsis; }
+.atx-log-ticket em {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(87, 227, 155, .12);
+  color: #7fe0ac;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.atx-filters { display: flex; flex: none; gap: 2px; }
+.atx-filters button,
+.atx-versions button,
+.atx-panel-head button,
+.atx-runbook-foot button,
+.atx-event {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.atx-filters button {
+  padding: 5px 10px;
+  border-radius: 7px;
+  color: #7f8785;
+  font-size: 12px;
+  font-weight: 500;
+  transition: color .16s ease, background .16s ease;
+}
+.atx-filters button:hover { color: #cfd5d3; }
+.atx-filters button.is-active { color: #eef2f0; background: rgba(255, 255, 255, .07); }
+
+.atx-events { flex: 1; margin: 0; padding: 6px 0; list-style: none; }
+.atx-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: 70px 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 18px;
+  transition: background .16s ease;
+}
+.atx-event:hover { background: rgba(255, 255, 255, .025); }
+.atx-event.is-selected { background: rgba(87, 227, 155, .07); box-shadow: inset 2px 0 0 var(--dcx-good); }
+.atx-event:focus-visible { outline: 2px solid rgba(87, 227, 155, .55); outline-offset: -2px; }
+/* Thin rail joining the entries, drawn through the actor marks. */
+.atx-events li { position: relative; }
+.atx-events li + li .atx-event::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 113px; /* 18px padding + 70px time + 14px gap + half the 22px mark */
+  height: 20px;
+  border-left: 1px solid rgba(255, 255, 255, .08);
+}
+.atx-event time { color: #6c7472; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.atx-actor { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: #b9c1be; font-size: 12.5px; white-space: nowrap; }
+.atx-actor-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.atx-actor-mark.is-nevian { padding: 4px; background: #101614; object-fit: contain; }
+.atx-actor-mark.is-person { background: #17201c; color: #9fd9b9; font-size: 9.5px; font-weight: 600; }
+.atx-actor-mark.is-device { background: #15171a; }
+.atx-actor-mark.is-device svg { width: 13px; height: 13px; fill: none; stroke: #a6adaa; stroke-width: 1.5; stroke-linecap: round; }
+.atx-what { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.atx-what b { flex: none; color: #e6ebe9; font-size: 13px; font-weight: 600; }
+.atx-what small { overflow: hidden; color: #7d8583; font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
+.atx-log-foot { margin: 0; padding: 12px 18px 14px; border-top: 1px solid var(--dcx-line-soft); color: #5f6765; font-size: 12px; }
+
+/* Entries land one by one the first time the log scrolls into view. */
+.atx-events li { opacity: 0; transform: translateY(6px); transition: opacity .45s ease, transform .5s cubic-bezier(.2, .8, .2, 1); transition-delay: calc(var(--i) * 90ms + 100ms); }
+.atx-log.is-in .atx-events li { opacity: 1; transform: none; }
+
+/* Record panel */
+.atx-panel { display: flex; flex-direction: column; min-width: 0; background: #0b0c0c; animation: atx-panel-in .28s cubic-bezier(.2, .8, .2, 1); }
+@keyframes atx-panel-in { from { opacity: .4; } to { opacity: 1; } }
+.atx-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 54px;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  background: #0c0d0d;
+  color: var(--dcx-muted);
+  font-size: 12px;
+}
+.atx-panel-head button {
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 7px;
+  color: #b9c1be;
+  font-size: 12px;
+  transition: color .16s ease, border-color .16s ease;
+}
+.atx-panel-head button:hover { color: #eef2f0; border-color: rgba(255, 255, 255, .2); }
+.atx-panel-title { padding: 16px 18px 14px; border-bottom: 1px solid var(--dcx-line-soft); }
+.atx-panel-title b { display: block; color: var(--dcx-text); font-size: 15px; font-weight: 600; }
+.atx-panel-title small { color: var(--dcx-muted); font-size: 12.5px; }
+.atx-record { margin: 0; padding: 10px 0; font-size: 12px; }
+.atx-record div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 5px 18px; }
+.atx-record dt { color: #5f6765; }
+.atx-record dd { margin: 0; overflow-wrap: anywhere; color: #cdd5d1; }
+.atx-record dd.is-good { color: var(--dcx-good); }
+.atx-output { margin: auto 18px 18px; padding-top: 6px; }
+.atx-output span { display: block; margin-bottom: 6px; color: var(--dcx-muted); font-size: 11.5px; }
+.atx-output pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dcx-line-soft);
+  border-radius: 8px;
+  background: #070808;
+  color: #a6adaa;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+/* --- Where each record lives ---------------------------------------------- */
+.atx-kinds { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--dcx-line-soft); }
+.atx-kinds li {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: baseline;
+  gap: clamp(24px, 4vw, 72px);
+  padding: clamp(24px, 2.6vw, 32px) 0;
+  border-top: 1px solid var(--dcx-line-soft);
+}
+.atx-kinds h3 { margin: 0; color: #f2f5f4; font-size: clamp(20px, 1.9vw, 26px); font-weight: 600; letter-spacing: -.025em; }
+.atx-kinds p { max-width: 560px; margin: 0; color: var(--dcx-body); font-size: 15px; line-height: 1.55; }
+.atx-fields { display: block; margin-top: 10px; color: #6c7472; font-size: 12px; line-height: 1.7; }
+
+/* --- Runbook versions ----------------------------------------------------- */
+.atx-runbook {
+  overflow: hidden;
+  border: 1px solid var(--dcx-line);
+  border-radius: 18px;
+  background: var(--dcx-panel);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+}
+.atx-runbook-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 0 12px 0 18px;
+  border-bottom: 1px solid var(--dcx-line-soft);
+  background: #0c0d0d;
+}
+.atx-runbook-name { color: #e6ebe9; font-size: 13.5px; font-weight: 600; }
+.atx-versions { display: flex; gap: 4px; }
+.atx-versions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  color: #7f8785;
+  font-size: 12px;
+  transition: color .16s ease, background .16s ease;
+}
+.atx-versions button.is-active { color: #eef2f0; background: rgba(255, 255, 255, .07); }
+.atx-versions em { color: #8b928f; font-family: Inter, system-ui, sans-serif; font-size: 11px; font-style: normal; }
+.atx-versions em.is-live { color: #7fe0ac; }
+
+.atx-steps { margin: 0; padding: 12px 0; list-style: none; border-bottom: 1px solid var(--dcx-line-soft); }
+.atx-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding: 7px 18px; transition: background .3s ease; }
+.atx-steps li > span { color: #4f5654; font-size: 12px; }
+.atx-steps code { overflow-wrap: anywhere; color: #cdd5d1; font-family: var(--dcx-code); font-size: 12.5px; }
+.atx-steps li.is-added { background: rgba(87, 227, 155, .07); box-shadow: inset 2px 0 0 var(--dcx-good); animation: atx-added .5s ease; }
+.atx-steps li.is-added code { color: #b8f0d0; }
+@keyframes atx-added { from { background: rgba(87, 227, 155, .2); } }
+
+.atx-runbook-note {
+  margin: 0;
+  padding: 0 18px;
+  color: var(--dcx-warn);
+  font-size: 13px;
+  line-height: 1.5;
+  transition: padding .3s ease;
+}
+.atx-runbook-note.is-shown { padding: 12px 18px; border-bottom: 1px solid var(--dcx-line-soft); background: rgba(230, 199, 102, .05); }
+
+.atx-runbook-history { padding: 14px 18px 8px; }
+.atx-label { display: block; margin-bottom: 8px; color: var(--dcx-muted); font-size: 11.5px; }
+.atx-runbook-history ol { margin: 0; padding: 0; list-style: none; }
+.atx-runbook-history li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 6px 0;
+  color: #9aa2a0;
+  font-size: 12.5px;
+}
+.atx-runbook-history time { color: #5f6765; font-size: 11.5px; }
+.atx-runbook-history b { color: #dfe5e3; font-weight: 600; }
+.atx-runbook-history small { color: #6c7472; font-size: 12px; }
+.atx-runbook-history li.is-fresh { animation: atx-fresh .5s ease; }
+.atx-runbook-history li.is-fresh time { color: var(--dcx-good); }
+@keyframes atx-fresh { from { opacity: 0; transform: translateY(-4px); } }
+
+.atx-runbook-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px 12px 18px;
+  border-top: 1px solid var(--dcx-line-soft);
+  background: rgba(255, 255, 255, .015);
+}
+.atx-runbook-foot span { color: var(--dcx-muted); font-size: 12.5px; }
+.atx-runbook-foot button {
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 8px;
+  background: var(--scratch-accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background .16s ease, border-color .16s ease;
+}
+.atx-runbook-foot button:hover { background: var(--scratch-accent-hover); }
+.atx-runbook-foot button.is-ghost { border: 1px solid rgba(255, 255, 255, .12); background: transparent; color: #dfe5e3; }
+.atx-runbook-foot button.is-ghost:hover { border-color: rgba(255, 255, 255, .26); background: rgba(255, 255, 255, .03); }
+.atx-runbook-foot button:focus-visible,
+.atx-versions button:focus-visible,
+.atx-filters button:focus-visible,
+.atx-panel-head button:focus-visible { outline: 2px solid rgba(87, 227, 155, .55); outline-offset: 2px; }
+
+/* The presets list on this page carries field names, not schedules. */
+.audit-page .dcx-presets time { font-family: inherit; font-size: 13px; }
+
+/* --- Responsive ----------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .atx-log { grid-template-columns: 1fr; }
+  .atx-log-main { border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+}
+
+@media (max-width: 900px) {
+  .atx-kinds li { grid-template-columns: 1fr; gap: 10px; }
+}
+
+@media (max-width: 700px) {
+  .atx-log-bar { flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; height: auto; padding: 12px 14px; }
+  .atx-log-ticket span { display: none; }
+  .atx-event { grid-template-columns: 62px minmax(0, 1fr); row-gap: 4px; padding: 10px 14px; }
+  .atx-event .atx-what { grid-column: 2; flex-direction: column; gap: 2px; }
+  .atx-what small { white-space: normal; }
+  .atx-events li + li .atx-event::before { display: none; }
+  .atx-runbook-history li { grid-template-columns: 64px minmax(0, 1fr); row-gap: 2px; }
+  .atx-runbook-history small { grid-column: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atx-events li { opacity: 1; transform: none; transition: none; }
+  .atx-panel, .atx-steps li.is-added, .atx-runbook-history li.is-fresh { animation: none; }
+}

@@ -245,7 +245,6 @@
   border-radius: 99px;
   opacity: 0;
   background: #55dc99;
-  box-shadow: 0 0 10px rgba(85, 220, 153, .38);
   transform: translateX(-50%) scaleX(.45);
   transition: opacity .2s ease, transform .2s ease;
 }
@@ -1185,8 +1184,8 @@
 
 .hero-ticket-meta > span:first-child {
   color: rgba(188, 211, 200, .47);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: .61rem;
+  font-variant-numeric: tabular-nums;
+  font-size: .64rem;
   font-weight: 700;
 }
 
@@ -1295,7 +1294,7 @@
   border-radius: 4px;
   color: #9ce8bf;
   background: rgba(0, 0, 0, .3);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: inherit;
   font-weight: 700;
 }
 
@@ -3217,7 +3216,7 @@
   padding: 0;
   place-items: center;
   border-radius: 23px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, .3), 0 0 34px rgba(21, 160, 107, .08);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .3);
 }
 
 .architecture-core img {
@@ -4915,7 +4914,6 @@ html.contact-route .site-nav {
   height: 6px;
   border-radius: 50%;
   background: #57e39b;
-  box-shadow: 0 0 8px rgba(87, 227, 155, .6);
 }
 
 .password-demo-chat > header button {
@@ -5581,7 +5579,7 @@ html.contact-route .site-nav {
 .password-phone-accounts i.password-user-avatar { overflow: hidden; padding: 0; border-radius: 50%; }
 .password-phone-accounts span { flex: 1; min-width: 0; color: #dfe7e3; font-size: .62rem; font-weight: 550; }
 .password-phone-accounts small { display: block; margin-top: 2px; color: #7e8883; font-size: .5rem; font-weight: 450; }
-.password-phone-totp { color: #57e39b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .58rem; font-weight: 600; letter-spacing: .04em; }
+.password-phone-totp { color: #57e39b; font-variant-numeric: tabular-nums; font-size: .6rem; font-weight: 600; letter-spacing: .04em; }
 
 .password-phone-approval {
   position: absolute;
@@ -6134,7 +6132,6 @@ html.contact-route .site-nav {
   border-radius: 999px;
   color: #0a3d27;
   background: #23d87d;
-  box-shadow: 0 4px 12px rgba(9, 176, 83, .11);
   font-size: .77rem;
   font-weight: 750;
   transition: filter .18s ease, transform .18s ease, box-shadow .18s ease;
